@@ -1,0 +1,52 @@
+# يبني حزمة cPanel جاهزة (مع vendor وواجهة المتجر) على خوادم GitHub.
+# التشغيل: تبويب Actions ← "Build cPanel release" ← Run workflow. الناتج: أسفل صفحة التشغيل (Artifacts).
+# مهم: استعمل مستودعاً خاصاً (Private).
+name: Build cPanel release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # مفتاح وهمي لتشغيل أوامر artisan أثناء البناء فقط. لا يدخل في الحزمة (.env مستثنى).
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_ENV: production
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: unzip -q lightstore-source.zip -d src
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, zip, pdo_mysql, pdo_sqlite, bcmath, exif, curl, xml, fileinfo
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build release package
+        working-directory: src
+        run: bash deploy/build-release.sh
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightstore-release
+          path: src/release/lightstore-release.zip
+          retention-days: 7
+          if-no-files-found: error
